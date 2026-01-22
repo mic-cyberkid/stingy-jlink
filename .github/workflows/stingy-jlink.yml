@@ -1,0 +1,52 @@
+name: Build jlink Artifact
+
+on:
+  workflow_dispatch:
+
+jobs:
+  jlink:
+    runs-on: windows-latest
+
+    steps:
+      - name: Set variables
+        shell: pwsh
+        run: |
+          echo "JDK_VERSION=21" >> $env:GITHUB_ENV
+          echo "JDK_ZIP=jdk-21_windows-x64_bin.zip" >> $env:GITHUB_ENV
+          echo "JDK_URL=https://download.oracle.com/java/21/latest/jdk-21_windows-x64_bin.zip" >> $env:GITHUB_ENV
+
+      - name: Download JDK 21
+        shell: pwsh
+        run: |
+          Invoke-WebRequest `
+            -Uri "$env:JDK_URL" `
+            -OutFile "$env:JDK_ZIP"
+
+      - name: Unzip JDK
+        shell: pwsh
+        run: |
+          Expand-Archive "$env:JDK_ZIP" -DestinationPath jdk
+
+      - name: Collect jlink and dependencies
+        shell: pwsh
+        run: |
+          $jdkHome = Get-ChildItem jdk | Select-Object -First 1
+          $bin = Join-Path $jdkHome.FullName "bin"
+
+          New-Item -ItemType Directory -Force -Path jlink-dist
+
+          Copy-Item "$bin\jlink.exe" jlink-dist
+          Copy-Item "$bin\*.dll" jlink-dist
+
+      - name: Zip jlink artifact
+        shell: pwsh
+        run: |
+          Compress-Archive `
+            -Path jlink-dist\* `
+            -DestinationPath jlink-windows-jdk21.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jlink-windows-jdk21
+          path: jlink-windows-jdk21.zip
